@@ -1,0 +1,97 @@
+---
+title: "Tidy Tuesday Data Sprint"
+author: "Stella Sweeney"
+date: "`r Sys.Date()`"
+output: github_document
+---
+
+```{r Setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidytuesdayR)
+library(tidyverse)
+library(knitr)
+library(dplyr)
+library(sf)
+
+```
+
+## Part One: Setup
+
+```{r Getting Started, warning=FALSE, message=FALSE}
+
+# Getting Data
+tuesdata1 <- tt_load('2025-08-19')
+scottish_munros <- tuesdata1$scottish_munros
+scottish_munros <- scottish_munros[,-18] # Removing comments
+
+tuesdata2 <- tt_load('2025-10-21')
+historic_data <- tuesdata2$historic_station_met
+station_data <- tuesdata2$station_meta # Has geographic data
+
+```
+
+```{r Viewing Data, warning=FALSE, message=FALSE}
+
+kable(head(scottish_munros))
+
+kable(head(historic_data))
+
+kable(head(station_data))
+
+```
+
+
+## Problem 1:  How many peaks currently listed as Munros have always been included on the list?
+
+```{r}
+
+# Making it long
+munros_long <- scottish_munros[-1] %>%
+  pivot_longer(cols = c(`1891`, `1921`, `1933`, `1953`, `1969`, `1974`, `1981`, `1984`, `1990`, `1997`, `2021`),
+    names_to = "Year", values_to = "Status")
+
+# Getting lists of mountains that are "currently" munros and munro tops
+munros_2021 <- na.omit(munros_long) %>%
+  filter(Year == 2021 & Status == "Munro") %>%
+  pull(Name)
+
+tops_2021 <- na.omit(munros_long) %>%
+  filter(Year == 2021 & Status == "Munro Top") %>%
+  pull(Name)
+
+# Seeing which ones were always munros and munro tops
+TFmunros <- na.omit(munros_long) %>%
+  filter(Name %in% munros_2021) %>%
+  group_by(Name) %>%
+  summarise(all(Status == "Munro"))
+
+TFtops <- na.omit(munros_long) %>%
+  filter(Name %in% tops_2021) %>%
+  group_by(Name) %>%
+  summarise(all(Status == "Munro Top"))
+
+colnames(TFmunros) <- c("Name", "Munro Status")
+colnames(TFtops) <- c("Name", "Munro Status")
+
+# Getting names
+always_munros <- TFmunros %>%
+  filter(`Munro Status` == TRUE) %>%
+  select(Name)
+
+always_tops <- TFtops %>%
+  filter(`Munro Status` == TRUE) %>%
+  select(Name)
+
+# Printing heads
+kable(head(always_munros))
+kable(head(always_tops))
+
+# Number that have always been munros
+count(always_munros)
+
+# Number that have always been munro tops
+count(always_tops)
+
+```
+
+
